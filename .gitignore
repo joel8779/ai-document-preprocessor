@@ -1,0 +1,68 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+
+# PyInstaller build artifacts
+build/
+dist/
+*.spec.bak
+AI-Document-Preprocessor-Setup.spec
+
+# Release packages (built artifacts, not source)
+release/
+*.zip
+*.exe
+
+# Logs (runtime-generated, not source)
+logs/
+startup.log
+conversion.log
+crash.log
+
+# Runtime state files
+.last_export_dir.json
+
+# Python virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# IDE / editor folders
+.vscode/
+.idea/
+*.code-workspace
+*.suo
+*.user
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# Cache directories
+.cache/
+*.cache
+
+# Temporary / scratch files
+scratch/
+scratch_*.py
+temp/
+tmp/
+debug/
+output/
+
+# Installer build intermediate
+app.zip
+
+# Python egg / distribution info
+*.egg-info/
+*.egg
+dist-info/

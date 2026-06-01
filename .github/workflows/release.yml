@@ -1,0 +1,117 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'   # triggers on v1.0.0, v1.1.0, etc.
+
+permissions:
+  contents: write  # required to create GitHub Releases
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      # ── Checkout ──────────────────────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── Python ────────────────────────────────────────────────────────────
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      # ── Dependencies ──────────────────────────────────────────────────────
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller Pillow python-docx mammoth python-pptx openpyxl pandas
+
+      # ── Build executable ──────────────────────────────────────────────────
+      - name: Build with PyInstaller
+        run: |
+          python -m PyInstaller `
+            --noconfirm `
+            --clean `
+            AI-Document-Preprocessor.spec
+
+      # ── Verify EXE ────────────────────────────────────────────────────────
+      - name: Verify executable exists
+        run: |
+          if (-not (Test-Path "dist\AI-Document-Preprocessor.exe")) {
+            Write-Error "dist\AI-Document-Preprocessor.exe not found!"
+            exit 1
+          }
+          Write-Host "✅ dist\AI-Document-Preprocessor.exe exists"
+
+      # ── Package standalone EXE into ZIP ───────────────────────────────────
+      - name: Package standalone EXE into ZIP
+        run: |
+          python -c "
+          import zipfile, os
+          with zipfile.ZipFile('app.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+              z.write('dist/AI-Document-Preprocessor.exe', 'AI-Document-Preprocessor.exe')
+          print('Packaged app.zip')
+          "
+
+      # ── Build installer wizard ─────────────────────────────────────────────
+      - name: Build installer wizard
+        run: |
+          python -m PyInstaller `
+            --noconfirm `
+            --onefile `
+            --windowed `
+            --name "AI-Document-Preprocessor-Setup" `
+            --add-data "app.zip;." `
+            --clean `
+            installer.py
+
+      # ── Assemble release folder ────────────────────────────────────────────
+      - name: Assemble release packages
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+
+          # Portable ZIP
+          $portable = "release\AI-Document-Preprocessor-Portable"
+          New-Item -ItemType Directory -Force -Path $portable | Out-Null
+          Copy-Item "dist\AI-Document-Preprocessor.exe" "$portable\AI-Document-Preprocessor.exe"
+          Copy-Item "README.md"         "$portable\README.md"
+          Copy-Item "LICENSE"           "$portable\LICENSE"
+          Copy-Item "requirements.txt"  "$portable\requirements.txt"
+          Compress-Archive -Path "$portable\*" `
+            -DestinationPath "release\AI-Document-Preprocessor-Portable.zip" -Force
+
+          # Installer
+          Move-Item "dist\AI-Document-Preprocessor-Setup.exe" `
+            "release\AI-Document-Preprocessor-Setup.exe" -Force
+
+      # ── Extract version tag ────────────────────────────────────────────────
+      - name: Extract version from tag
+        id: version
+        run: |
+          $tag = "${{ github.ref_name }}"
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      # ── Create GitHub Release ─────────────────────────────────────────────
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "AI Document Preprocessor ${{ steps.version.outputs.tag }}"
+          body_path: RELEASE_NOTES_v1.md
+          draft: false
+          prerelease: false
+          files: |
+            release/AI-Document-Preprocessor-Setup.exe
+            release/AI-Document-Preprocessor-Portable.zip
+
+      # ── Cleanup ───────────────────────────────────────────────────────────
+      - name: Cleanup build artifacts
+        if: always()
+        run: |
+          if (Test-Path app.zip) { Remove-Item app.zip -Force }
